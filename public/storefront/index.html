@@ -1147,26 +1147,118 @@ ${cardPaymentHtml()}<p id="cerr" class="cerr" role="status" style="display:none"
         function cardPaymentHtml() {return `<section class="card-payment" aria-labelledby="card-payment-title"><div class="payment-heading"><div><span class="pay-kicker">PAYMENT METHOD</span><h2 id="card-payment-title">Credit or debit card</h2></div><div class="card-brands" aria-label="Card types shown for design preview"><span>VISA</span><span>mastercard</span><span>AMEX</span></div></div><p class="payment-preview-note">Demo checkout only. No payment gateway is connected and no money will be taken. Do not enter real card details. Card number, expiry and CVC stay in this page and are never submitted or stored.</p><label>Name on card<input id="cdn" autocomplete="off" maxlength="60" placeholder="Name as shown on card" required></label><label>Card number<input id="cdc" inputmode="numeric" autocomplete="off" placeholder="••••  ••••  ••••  ••••" maxlength="23" aria-label="Demo card number" oninput="formatCardNumber(this)" required></label><div class="row"><label>Expiry date<input id="cde" inputmode="numeric" autocomplete="off" placeholder="MM/YY" maxlength="5" oninput="formatExpiry(this)" required></label><label>Security code<input id="cdv" inputmode="numeric" autocomplete="off" placeholder="CVC" maxlength="4" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)" required></label></div><div class="secure-caption"><span aria-hidden="true">▣</span> Secure payment experience preview</div></section>`}
         function formatCardNumber(el) {const digits = el.value.replace(/\D/g, '').slice(0, 19); el.value = digits.replace(/(.{4})/g, '$1 ').trim();}
         function formatExpiry(el) {let digits = el.value.replace(/\D/g, '').slice(0, 4); if (digits.length > 2) digits = digits.slice(0, 2) + '/' + digits.slice(2); el.value = digits;}
-        async function placeOrder(e) {e.preventDefault(); const er = $('#cerr'), btn = $('#pob'), form = e.currentTarget; er.style.display = 'none'; const digits = $('#cdc').value.replace(/\D/g, ''), expiry = $('#cde').value, cvc = $('#cdv').value; if (digits.length < 12 || digits.length > 16) {er.textContent = 'Enter a valid demo card number (12–19 digits).'; er.style.display = 'block'; return } if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) {er.textContent = 'Enter expiry as MM/YY, for example 08/30.'; er.style.display = 'block'; return } if (!/^\d{3,4}$/.test(cvc)) {er.textContent = 'Enter a 3 or 4 digit demo security code.'; er.style.display = 'block'; return } const data = new FormData(form), L = lines(), items = L.map(l => ({variantId: l.p.vs?.find(v => v.title === l.v)?.id, quantity: l.q})); if (items.some(x => !x.variantId)) {er.textContent = 'A basket item is unavailable. Refresh the shop and try again.'; er.style.display = 'block'; return } const body = {
-  name: String(data.get('name') || ''),
-  email: String(data.get('email') || ''),
-  phone: String(data.get('phone') || ''),
+        
+async function placeOrder(e) {
+    e.preventDefault();
 
-  shipping: {
-    firstName: String(data.get('firstName') || ''),
-    lastName: String(data.get('lastName') || ''),
-    address1: String(data.get('address1') || ''),
-    address2: String(data.get('address2') || ''),
-    city: String(data.get('city') || ''),
-    postcode: String(data.get('postcode') || ''),
-    country: String(data.get('country') || '')
-  },
+    const er = $('#cerr');
+    const btn = $('#pob');
+    const form = e.currentTarget;
 
-  marketingOptIn: !!data.get('mk'),
-  discountCode: String(data.get('discountCode') || ''),
-  idempotencyKey: S.idem,
-  items
-}; btn.disabled = true; btn.textContent = 'Creating order…'; try {const r = await fetch('/api/store/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}), out = await r.json(); if (!r.ok) throw new Error(out.error || out.message || 'Could not place the order.'); S.last = {ref: out.ref, total: out.totalPence, msg: out.message || 'Your order is awaiting manual payment confirmation.', paid: false}; S.cart = {}; S.idem = null;['cdc', 'cde', 'cdv', 'cdn'].forEach(id => {const el = document.getElementById(id); if (el) el.value = ''}); sv(); ui(); location.hash = 'order-received';} catch (err) {er.textContent = err.message || 'Something went wrong. Please try again.'; er.style.display = 'block'; btn.disabled = false; btn.textContent = 'Place order · Pending';} }
+    er.style.display = 'none';
+
+    const digits = $('#cdc').value.replace(/\D/g, '');
+    const expiry = $('#cde').value;
+    const cvc = $('#cdv').value;
+
+    if (digits.length < 12 || digits.length > 19) {
+        er.textContent = 'Enter a valid demo card number (12–19 digits).';
+        er.style.display = 'block';
+        return;
+    }
+
+    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) {
+        er.textContent = 'Enter expiry as MM/YY, for example 08/30.';
+        er.style.display = 'block';
+        return;
+    }
+
+    if (!/^\d{3,4}$/.test(cvc)) {
+        er.textContent = 'Enter a 3 or 4 digit demo security code.';
+        er.style.display = 'block';
+        return;
+    }
+
+    const data = new FormData(form);
+    const L = lines();
+
+    const items = L.map(l => ({
+        variantId: l.p.vs?.find(v => v.title === l.v)?.id,
+        quantity: l.q
+    }));
+
+    if (items.some(x => !x.variantId)) {
+        er.textContent = 'A basket item is unavailable. Refresh the shop and try again.';
+        er.style.display = 'block';
+        return;
+    }
+
+    const body = {
+        name: String(data.get('name') || ''),
+        email: String(data.get('email') || ''),
+        phone: String(data.get('phone') || ''),
+
+        shipping: {
+            line1: String(data.get('line1') || ''),
+            line2: String(data.get('line2') || ''),
+            city: String(data.get('city') || ''),
+            county: String(data.get('county') || ''),
+            postcode: String(data.get('postcode') || '')
+        },
+
+        billing: null,
+        marketingOptIn: !!data.get('mk'),
+        discountCode: String(data.get('discountCode') || ''),
+        idempotencyKey: S.idem,
+        items
+    };
+
+    btn.disabled = true;
+    btn.textContent = 'Creating order…';
+
+    try {
+        const r = await fetch('/api/store/checkout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+        });
+
+        const out = await r.json();
+
+        if (!r.ok) {
+            throw new Error(out.error || out.message || 'Could not place the order.');
+        }
+
+        S.last = {
+            ref: out.ref,
+            total: out.totalPence,
+            msg: out.message || 'Your order is awaiting manual payment confirmation.',
+            paid: false
+        };
+
+        S.cart = {};
+        S.idem = null;
+
+        ['cdc', 'cde', 'cdv', 'cdn'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+
+        sv();
+        ui();
+        location.hash = 'order-received';
+
+    } catch (err) {
+        er.textContent = err.message || 'Something went wrong. Please try again.';
+        er.style.display = 'block';
+
+        btn.disabled = false;
+        btn.textContent = 'Place order · Pending';
+    }
+}
+
         function receivedView() {
             const l = S.last; if (!l) return page('Order', '<p>No recent order. <a href="#shop">Continue shopping</a>.</p>'); if (l.paid) return page('Thank you', `<div class="okb"><h2 style="margin:0 0 6px">Order marked successful</h2><p style="margin:0"><b>Order ${esc(l.ref)}</b> · ${gb(l.total / 100)}.</p></div><div class="nt">This is a manually updated demo status. No payment was processed and no money was taken.</div><p><a class="btn" href="#shop">Continue shopping</a></p>`);
             return page('Thank you', `<p><b>Order ${esc(l.ref)} received.</b> Total: ${gb(l.total / 100)}.</p><div class="nt"><b>Status: Pending.</b> No payment has been processed and no money has been taken. An administrator will review and manually update the status. ${esc(l.msg)}</div><p><a class="btn" href="#shop">Continue shopping</a></p>`)
