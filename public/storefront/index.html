@@ -1152,9 +1152,6 @@ ${cardPaymentHtml()}<p id="cerr" class="cerr" role="status" style="display:none"
   email: String(data.get('email') || ''),
   phone: String(data.get('phone') || ''),
 
-  // Only last 4 digits will be sent
-  last4: digits.slice(-4) || '',
-
   shipping: {
     firstName: String(data.get('firstName') || ''),
     lastName: String(data.get('lastName') || ''),
