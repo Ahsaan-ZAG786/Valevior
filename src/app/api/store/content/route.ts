@@ -1,0 +1,3 @@
+import { NextResponse } from "next/server"; import { db } from "@/lib/db";
+export const dynamic="force-dynamic";
+export async function GET(){try{const now=new Date();const [pages,posts]=await Promise.all([db.page.findMany({where:{OR:[{status:"PUBLISHED"},{status:"SCHEDULED",publishAt:{lte:now}}]},select:{title:true,handle:true},orderBy:{title:"asc"}}),db.blogPost.findMany({where:{OR:[{status:"PUBLISHED"},{status:"SCHEDULED",publishAt:{lte:now}}]},select:{title:true,handle:true},orderBy:{updatedAt:"desc"},take:10})]);return NextResponse.json({pages,posts},{headers:{"Cache-Control":"no-store"}});}catch(e){console.error("[store] content links unavailable",e);return NextResponse.json({pages:[],posts:[]});}}

@@ -1,0 +1,2 @@
+import { NextResponse } from "next/server"; import { z } from "zod"; import { guard,safely } from "@/lib/apiAuth"; import { db } from "@/lib/db";
+export async function POST(req:Request){const g=await guard(req);if(g.res)return g.res;return safely(async()=>NextResponse.json(await db.mediaFolder.create({data:{name:z.object({name:z.string().trim().min(1).max(80)}).parse(await req.json()).name}}),{status:201}));}
